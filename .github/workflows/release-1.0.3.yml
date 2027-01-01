@@ -1,0 +1,30 @@
+name: Android 1.0.3
+on:
+  push:
+    branches: [release/android-1.0.3-publish]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      APK: pCloud-Klient-1.0.3-android.apk
+    steps:
+      - name: Ověření APK
+        run: |
+          set -euo pipefail
+          gh release download v1.0.3 -p "$APK"
+          echo "4fa4f6e367cd3538bee7857fab96ea20cd3aa2b49aff51d2b3df7135cb302035  $APK" | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose --print-certs "$APK" | tee signer.txt
+          grep -F 'certificate SHA-256 digest: f7d596eee77657d3be4a611753c1d6f3adc951750224571b11169ef70ad4c71f' signer.txt
+          "$tools/aapt" dump badging "$APK" > badging
+          grep -F "package: name='cz.marek.pcloudklient' versionCode='4' versionName='1.0.3'" badging
+      - name: Zveřejnění a kontrola
+        run: |
+          gh release edit v1.0.3 --draft=false --latest
+          gh release view v1.0.3 --json url,isDraft,assets
+          gh release download v1.0.3 -p "$APK" -D verify
+          cmp "$APK" "verify/$APK"
